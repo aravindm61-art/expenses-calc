@@ -29,7 +29,17 @@ input,select{background:var(--surface);border:1px solid var(--border);border-rad
 .bar{display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .meter{height:9px;border-radius:5px;background:var(--track);overflow:hidden;margin:4px 0 2px}.meter i{display:block;height:100%;background:var(--blue)}
 .meter i.bad{background:var(--red)}.meter i.warn{background:var(--yellow)}
-:root{--yellow:#e8b923}.warnt{color:var(--yellow);font-weight:600}
+#lock{position:fixed;inset:0;z-index:100;background:var(--page);display:flex;align-items:center;justify-content:center;padding:16px}#lock.hide{display:none}
+.tabs,.rtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px}
+.tabs button,.rtabs button{background:none;border:1px solid var(--border);border-radius:99px;padding:7px 14px;cursor:pointer;color:var(--ink2);font-weight:600;font-size:13px}
+.tabs button:hover,.rtabs button:hover{background:var(--track)}.tabs button.on,.rtabs button.on{background:var(--surface);border-color:var(--blue);color:var(--ink)}
+.who{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:3px 12px;margin-bottom:6px;font-size:13px;color:var(--ink2)}
+.who b{color:var(--ink)}.who.hide{display:none}
+.mx td,.mx th{white-space:nowrap}.mx td.n{min-width:80px}
+:root{--yellow:#e8b923}
+:root[data-theme=light]{color-scheme:light;--page:#f6f5f2;--surface:#fff;--ink:#1c1c1a;--ink2:#4a4a46;--muted:#6f6d66;--grid:#e6e4de;--border:rgba(0,0,0,.15);--track:#e6e4de;--yellow:#a67c00;--red:#c9302c;--green:#1f8a54}
+.set-row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--grid)}.set-row:last-child{border-bottom:0}
+.btn.danger{background:none;color:var(--red);border:1px solid var(--red)}.warnt{color:var(--yellow);font-weight:600}
 .catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .cc{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0}
 .cc.over{border-color:var(--red);background:rgba(229,98,95,.10)}
@@ -121,22 +131,33 @@ body.navhidden #navBtn{display:block}
 </style>
 </head>
 <body>
+<div id="lock"><div class="sheet" style="max-width:340px;text-align:center">
+  <div style="font-size:30px">🔒</div><h2 style="font-size:17px;color:var(--ink)" id="lkTitle">My Money</h2>
+  <div class="sub" style="margin-bottom:10px">Enter your user ID and password to continue.</div>
+  <input id="lkId" placeholder="User ID" autocomplete="username" style="width:100%;margin-bottom:8px">
+  <input id="lkPw" type="password" placeholder="Password" autocomplete="current-password" style="width:100%;margin-bottom:8px">
+  <button class="btn" id="lkGo" style="width:100%">Unlock</button>
+  <div class="err hide" id="lkErr"></div>
+  <div style="margin-top:12px"><a href="#" id="lkForgot" class="sub">Forgot password?</a></div>
+</div></div>
 <button id="navBtn" title="Show menu" aria-label="Show menu">☰</button>
 <div class="layout">
 <nav id="side" aria-label="Sections">
   <div class="brand">MY MONEY</div>
   <button data-view="Report" class="on">📊 Bank report analysis</button>
-  <button data-view="Cats">🏷️ Categories &amp; limits</button>
+  <button data-view="Reports">📈 Reports</button>
+  <button data-view="Stocks">💹 My Stock List</button>
   <button data-view="Split">🤝 Split wise</button>
+  <button data-view="Settings">⚙️ Settings</button>
 </nav>
 <div class="content">
 <main id="viewReport">
   <div class="flex" style="justify-content:space-between;margin-bottom:12px">
-    <div><h1>Bank statement report</h1><div class="sub" id="range"></div><div class="sub" id="fileInfo"></div></div>
+    <div><div class="who hide" id="whoBar"></div><h1>Bank statement report</h1><div class="sub" id="range"></div><div class="sub" id="fileInfo"></div></div>
     <div class="flex"><label class="lbl hide" id="monthWrap">Month <select id="month"></select></label>
     <button class="btn ghost hide" id="reload" title="Re-read all linked files">↻ Reload files</button>
     <button class="btn" id="pick" title="Add a statement file; click again to add another month">+ Add new file</button>
-    <input type="file" id="file" accept=".xlsx,.xls,.csv" multiple class="hide"></div>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv,.pdf" multiple class="hide"></div>
   </div>
   <div class="err hide" id="err" style="margin:-4px 0 10px"></div>
 
@@ -167,7 +188,7 @@ body.navhidden #navBtn{display:block}
     </div>
 
     <div class="two">
-      <div class="card"><h2>Overspent areas (by category)</h2><div class="sub" style="margin:-6px 0 10px">Enter a budget per category; red = over budget. Budgets are remembered.</div><div id="cats"></div></div>
+      <div class="card"><h2>Overspent areas (by category)</h2><div class="sub" style="margin:-6px 0 10px">Uses the limits from Settings → Categories &amp; limits (you can also set them here). <b class="warnt">Yellow</b> = near the limit, <b class="crit">red</b> = over.</div><div id="cats"></div></div>
       <div class="card"><h2>Top merchants / payees</h2><div id="merch"></div></div>
     </div>
 
@@ -189,10 +210,12 @@ body.navhidden #navBtn{display:block}
 
 <main id="viewCats" class="hide">
   <div class="flex" style="justify-content:space-between;margin-bottom:12px">
-    <div><h1>Categories &amp; limits</h1><div class="sub" id="catSub">Set a monthly limit for each category. <b class="warnt">Yellow</b> = 80% used, <b class="crit">red</b> = limit exceeded.</div></div>
+    <div><h1>Categories &amp; limits</h1><div class="sub" id="catSub">Set a monthly limit for each category. Warning colours appear in the report pages (yellow at <span class="warnPct">80</span>% used, red when over).</div></div>
     <label class="lbl hide" id="catMonthWrap">Month <select id="catMonth"></select></label>
   </div>
   <div class="card" id="catSummary"></div>
+  <div class="card"><div class="flex" style="justify-content:space-between"><div><h2 style="margin:0">Save on this device</h2><div class="sub">Limits and your categories are saved automatically in this browser. You can also keep a file copy.</div></div>
+    <div class="flex"><span class="ok hide" id="catSaved"></span><button class="btn" id="catSave">💾 Save</button><button class="btn ghost" data-sec-save="cats">⬇ Save to file</button><button class="btn ghost" data-sec-load="cats">⬆ Load from file</button></div></div></div>
   <div class="card"><h2>Add your own category</h2>
     <div class="flex">
       <input id="ccName" placeholder="Category name (e.g. Rent)" maxlength="30">
@@ -203,12 +226,99 @@ body.navhidden #navBtn{display:block}
     <div class="sub" style="margin-top:6px">Keywords make matching transactions go into this category automatically (e.g. “rent, landlord”). Leave empty to add a category with just a limit.</div>
     <div class="err hide" id="ccErr"></div>
   </div>
+  <div id="catHidden" style="margin-bottom:10px"></div>
   <div class="catgrid" id="catList"></div>
+</main>
+
+<main id="viewStocks" class="hide">
+  <h1>My Stock List</h1>
+  <div class="sub" style="margin-bottom:12px">Your holdings and watchlist. Prices are entered by you (no live feed), so update the current price whenever you want fresh numbers. Saved on this device.</div>
+  <div class="grid" id="stKpis"></div>
+  <div class="card"><h2 id="stFormTitle">Add a stock</h2>
+    <div class="sp-grid">
+      <input id="stSym" placeholder="Symbol (e.g. TCS)" maxlength="20">
+      <input id="stName" placeholder="Company name (optional)" maxlength="50">
+      <input id="stQty" type="number" min="0" step="any" placeholder="Quantity (0 = watchlist)">
+      <input id="stBuy" type="number" min="0" step="any" placeholder="Avg buy price ₹">
+      <input id="stCur" type="number" min="0" step="any" placeholder="Current price ₹">
+      <input id="stTgt" type="number" min="0" step="any" placeholder="Target price ₹ (optional)">
+      <input id="stSl" type="number" min="0" step="any" placeholder="Stop-loss ₹ (optional)">
+      <input id="stNote" placeholder="Note (optional)" maxlength="80">
+    </div>
+    <div class="flex"><button class="btn" id="stAdd">Add stock</button><button class="btn ghost hide" id="stCancel">Cancel edit</button></div>
+    <div class="err hide" id="stErr"></div>
+  </div>
+  <div class="card"><div class="flex" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Stocks</h2>
+    <input id="stQ" placeholder="Search symbol / name…" style="min-width:200px"></div>
+    <div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg buy</th><th class="n">Current ₹</th><th class="n">Invested</th><th class="n">Value</th><th class="n">P&amp;L</th><th class="n">P&amp;L %</th><th>Status</th><th></th></tr></thead><tbody id="stRows"></tbody><tfoot id="stFoot"></tfoot></table></div>
+  </div>
+  <div class="card"><div class="flex" style="justify-content:space-between"><div><h2 style="margin:0">Keep a file copy</h2><div class="sub">The list is saved automatically in this browser. You can also save it to a file or load it back.</div></div>
+    <div class="flex"><span class="ok hide" id="stSaved"></span><button class="btn" id="stSaveBtn">💾 Save</button><button class="btn ghost" data-sec-save="stocks">⬇ Save to file</button><button class="btn ghost" data-sec-load="stocks">⬆ Load from file</button></div></div></div>
+</main>
+
+<main id="viewReports" class="hide">
+  <div class="flex" style="justify-content:space-between;margin-bottom:12px">
+    <div><h1>Reports</h1><div class="sub" id="rptSub"></div></div>
+    <label class="lbl hide" id="rptMonthWrap">Month <select id="rptMonth"></select></label>
+  </div>
+  <div class="rtabs" id="rptTabs"><button data-rt="Monthly">📅 Monthly</button><button data-rt="Weekly">🗓️ Weekly</button><button data-rt="Six">📆 6 months</button><button data-rt="Year">🗓 Yearly</button><button data-rt="Custom">🎯 Custom dates</button></div>
+  <div id="rptBody"></div>
+</main>
+
+<main id="viewSettings" class="hide">
+  <h1>Settings</h1>
+  <div class="sub" style="margin-bottom:12px">Saved on this device, in this browser.</div>
+  <div class="card"><h2>Profile &amp; app lock</h2>
+    <div class="sub" style="margin-bottom:8px">Your name and user ID are shown in the menu. Set a password to ask for it each time the app is opened. The password is stored only as a scrambled hash on this device, never as plain text.</div>
+    <div class="sp-grid">
+      <label class="lbl">Name<input id="pfName" maxlength="40" placeholder="Your name" style="width:100%"></label>
+      <label class="lbl">User ID<input id="pfUid" maxlength="30" placeholder="e.g. aravind" autocomplete="username" style="width:100%"></label>
+    </div>
+    <div class="sp-grid">
+      <label class="lbl hide" id="pfCurWrap">Current password<input id="pfCur" type="password" autocomplete="current-password" style="width:100%"></label>
+      <label class="lbl"><span id="pfPwLbl">Password</span><input id="pfPw" type="password" autocomplete="new-password" placeholder="min 4 characters" style="width:100%"></label>
+      <label class="lbl">Confirm password<input id="pfPw2" type="password" autocomplete="new-password" style="width:100%"></label>
+    </div>
+    <div class="flex"><button class="btn" id="pfSave">💾 Save profile</button><button class="btn ghost hide" id="pfLock">🔒 Lock now</button><button class="btn danger hide" id="pfRemove">Remove password</button></div>
+    <div class="err hide" id="pfErr"></div><div class="ok hide" id="pfOk"></div>
+    <div class="sub" style="margin-top:8px">Note: this is a convenience lock for this device. Your data is not encrypted, and the password cannot be recovered. If you forget it, the only way in is to clear all data (download a backup first).</div>
+  </div>
+  <div class="card"><h2>Preferences</h2>
+    <div class="set-row"><div><div>Theme</div><div class="sub">Dark or light look</div></div>
+      <select id="setTheme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+    <div class="set-row"><div><div>Yellow warning at</div><div class="sub">Category turns yellow when this % of its limit is used (red when over 100%)</div></div>
+      <div class="flex"><input id="setWarn" type="number" min="1" max="99" style="width:80px;text-align:right"> %</div></div>
+    <div class="flex" style="margin-top:10px"><button class="btn" id="setSave">💾 Save settings</button><span class="ok hide" id="setSaved"></span></div>
+  </div>
+  <div class="card"><h2>Data</h2>
+    <div class="set-row"><div><div>Categories &amp; limits</div><div class="sub">Set monthly limits and add your own categories</div></div><button class="btn ghost" id="setGoCats">Open</button></div>
+    <div class="set-row"><div><div>Backup &amp; restore</div><div class="sub">Download or restore a copy of all your data</div></div><button class="btn ghost" id="setGoBackup">Open</button></div>
+    <div class="set-row"><div><div>Clear category limits &amp; my categories</div><div class="sub">Statements and Split wise are kept</div></div><button class="btn danger" data-clear="cats">Clear</button></div>
+    <div class="set-row"><div><div>Clear Split wise</div><div class="sub">Removes all people and expenses</div></div><button class="btn danger" data-clear="split">Clear</button></div>
+    <div class="set-row"><div><div>Clear My Stock List</div><div class="sub">Removes all stocks and watchlist entries</div></div><button class="btn danger" data-clear="stocks">Clear</button></div>
+    <div class="set-row"><div><div>Clear everything</div><div class="sub">Statements, limits, categories, Split wise and settings</div></div><button class="btn danger" data-clear="all">Clear all</button></div>
+  </div>
+</main>
+
+<main id="viewBackup" class="hide">
+  <h1>Backup &amp; restore</h1>
+  <div class="sub" style="margin-bottom:12px">Everything you enter (statements, category limits, your categories, daily limit, Split wise) is saved automatically on <b>this phone / device, in this browser</b>. Nothing is sent to any server.</div>
+  <div class="card"><h2>Saved on this device</h2><div id="bkInfo" class="sub"></div><div id="bkPersist" class="sub" style="margin-top:6px"></div></div>
+  <div class="card"><h2>Save a copy to your device</h2>
+    <div class="sub" style="margin-bottom:8px">Downloads one file with all your data. Keep it safe, or use it to move your data to another phone or browser.</div>
+    <button class="btn" id="bkExport">⬇ Download backup</button></div>
+  <div class="card"><h2>Restore from a backup file</h2>
+    <div class="sub" style="margin-bottom:8px">This replaces the data currently in this browser.</div>
+    <button class="btn ghost" id="bkImport">⬆ Choose backup file</button><input type="file" id="bkFile" accept=".json,application/json" class="hide">
+    <div class="err hide" id="bkErr"></div><div class="ok hide" id="bkOk"></div></div>
+  <div class="sub">Tip: clearing browser/site data deletes the saved data, so download a backup now and then.</div>
 </main>
 
 <main id="viewSplit" class="hide">
   <h1>Split wise</h1>
   <div class="sub" style="margin-bottom:12px">Share expenses with friends, see who owes whom, and settle up. Data stays in this browser.</div>
+  <div class="card"><div class="flex" style="justify-content:space-between"><div><h2 style="margin:0">Save on this device</h2><div class="sub">Saved automatically in this browser. You can also keep a file copy.</div></div>
+    <div class="flex"><span class="ok hide" id="spSaved"></span><button class="btn" id="spSaveBtn">💾 Save</button><button class="btn ghost" data-sec-save="split">⬇ Save to file</button><button class="btn ghost" data-sec-load="split">⬆ Load from file</button></div></div></div>
   <div class="card"><h2>People</h2><div id="spPeople"></div>
     <div class="flex" style="margin-top:8px"><input id="spName" placeholder="Add a person (e.g. You, Ravi)" maxlength="30"><button class="btn" id="spAddP">Add</button></div>
     <div class="err hide" id="spMsg"></div></div>
@@ -279,6 +389,12 @@ let CUSTOM = [];
 try { CUSTOM = (JSON.parse(localStorage.getItem('stmtCustomCats') || '[]') || []).filter(c => c && c.name); } catch (e) {}
 const kwRe = kw => { const w = String(kw || '').split(',').map(s => s.trim()).filter(Boolean).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); return w.length ? new RegExp(w.join('|'), 'i') : null; };
 CUSTOM.forEach(c => c.re = kwRe(c.kw));
+// settings (saved in this browser)
+let SET = {warn: 80, theme: 'dark'};
+try { Object.assign(SET, JSON.parse(localStorage.getItem('stmtSettings') || '{}') || {}); } catch (e) {}
+const warnFrac = () => Math.min(Math.max(+SET.warn || 80, 1), 99) / 100;
+const applyTheme = () => document.documentElement.dataset.theme = SET.theme === 'light' ? 'light' : 'dark';
+applyTheme();
 const categorize = n => { const c = CUSTOM.find(c => c.re && c.re.test(n)); return c ? c.name : (RULES.find(r => r[1].test(n)) || ['Others'])[0]; };
 // Savings = money SENT to FD, RD, Zerodha or mutual funds only
 function savingType(n) {
@@ -314,36 +430,114 @@ function toNum(v) { if (typeof v === 'number') return v; const n = parseFloat(St
 function toDate(v) {
   if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
   if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? new Date(d.y, d.m-1, d.d) : null; }
-  const m = String(v).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  const s = String(v).trim();
+  const iso8 = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (iso8) return new Date(+iso8[1], +iso8[2] - 1, +iso8[3]);
+  const mn = s.match(/^(\d{1,2})[\s\-\/.]([A-Za-z]{3})[a-z]*[\s\-\/.,]*(\d{2,4})/);   // 01 Nov 2026, 01-Nov-26
+  if (mn) { const mi = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(mn[2].toLowerCase()); if (mi >= 0) return new Date(+mn[3] < 100 ? 2000 + +mn[3] : +mn[3], mi, +mn[1]); }
+  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
   if (!m) return null;
   const y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
   return new Date(y, +m[2]-1, +m[1]);
 }
 
-let ALL = [], TX = [], DAYS = [], MONTH = '', TODAYKEY = '';
+let ALL = [], TX = [], DAYS = [], MONTH = '', TODAYKEY = '', CURIDX = 0, LATIDX = 0;
 const monthName = k => new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleString('en', {month: 'long', year: 'numeric'});
 const daysIn = k => new Date(+k.slice(0, 4), +k.slice(5), 0).getDate();
 
+// Works with many banks: finds the header row by column-name synonyms (Narration / Description / Particulars / Remarks,
+// Withdrawal / Debit / Dr, Deposit / Credit / Cr, or one Amount column with Dr/Cr or +/- signs).
+function headerMap(h) {
+  const isDrCr = x => /dr\s*\/\s*cr|cr\s*\/\s*dr|^(txn |transaction )?type$|indicator/.test(x);
+  const first = (...res) => { for (const re of res) { const i = h.findIndex(x => x && re.test(x)); if (i >= 0) return i; } return -1; };
+  const c = {
+    date: first(/^(txn|transaction|tran|posting|trans)\.?\s*date/, /^date/, /\bdate\b/),
+    nar: first(/narration/, /description/, /particulars/, /remarks/, /details/),
+    w: h.findIndex(x => x && !isDrCr(x) && /withdraw|debit|paid out|money out|\bdr\b/.test(x)),
+    d: h.findIndex(x => x && !isDrCr(x) && /deposit|credit|paid in|money in|\bcr\b/.test(x)),
+    amt: first(/^(txn |transaction )?amount/, /^amt/),
+    drcr: h.findIndex(x => x && isDrCr(x)),
+    bal: first(/closing balance/, /balance/, /^bal\b/),
+    ref: first(/chq|cheque|\bref|utr/)
+  };
+  if (c.w >= 0 && c.w === c.d) { c.amt = c.w; c.w = c.d = -1; }   // e.g. "Withdrawal(Dr)/Deposit(Cr)" in one column
+  return c;
+}
 function parseSheet(rows) {
-  const hi = rows.findIndex(r => r.some(c => /narration/i.test(c)) && r.some(c => /withdrawal/i.test(c)));
-  if (hi < 0) throw new Error('Could not find header row (needs "Narration" and "Withdrawal Amt." columns).');
-  const h = rows[hi].map(c => String(c).toLowerCase());
-  const col = re => h.findIndex(x => re.test(x));
-  const c = {date: col(/^date/), nar: col(/narration/), w: col(/withdrawal/), d: col(/deposit/), bal: col(/closing|balance/), ref: col(/chq|ref/)};
+  let hi = -1, c = null;
+  for (let i = 0; i < rows.length; i++) {
+    const h = rows[i].map(x => String(x).toLowerCase().trim());
+    if (h.filter(Boolean).length < 3) continue;
+    const m = headerMap(h);
+    if (m.date >= 0 && m.nar >= 0 && (m.w >= 0 || m.d >= 0 || m.amt >= 0)) { hi = i; c = m; break; }
+  }
+  if (hi < 0) throw new Error('Could not find the transaction table. It needs columns like Date, Narration/Description and Withdrawal/Debit + Deposit/Credit (or one Amount column).');
   const out = [];
   for (const r of rows.slice(hi + 1)) {
-    if (r.some(x => /statement summary|generated on|^\s*end of statement/i.test(x))) break;   // HDFC footer
+    if (r.some(x => /statement summary|generated on|^\s*end of statement/i.test(x))) break;   // footer
     const date = toDate(r[c.date]);
     if (!date || date.getFullYear() < 2000 || date.getFullYear() > 2100) continue;
     const nar = String(r[c.nar] ?? '').trim();
     if (!nar || /^[\d.,\s*-]+$/.test(nar) && nar !== 'Y') continue;   // blank / asterisk / numeric-only rows are not transactions
-    const w = toNum(r[c.w]), d = toNum(r[c.d]);
-    out.push({date: iso(date), nar, ref: String(r[c.ref] ?? ''), w, d, bal: toNum(r[c.bal]), ...classify(nar, w, d)});
+    let w = 0, d = 0;
+    if (c.w >= 0 || c.d >= 0) { w = Math.abs(toNum(r[c.w])); d = Math.abs(toNum(r[c.d])); }
+    else {
+      const raw = r[c.amt], a = Math.abs(toNum(raw));
+      const ind = c.drcr >= 0 ? String(r[c.drcr]).trim() : ((String(raw ?? '').match(/(dr|cr)\.?\s*$/i) || [])[1] || '');
+      if (/^(dr|d$|debit|w)/i.test(ind)) w = a; else if (/^(cr|c$|credit|deposit)/i.test(ind)) d = a; else if (toNum(raw) < 0) w = a; else d = a;
+    }
+    out.push({date: iso(date), nar, ref: c.ref >= 0 ? String(r[c.ref] ?? '') : '', w, d, bal: toNum(r[c.bal]), ...classify(nar, w, d)});
   }
   if (!out.length) throw new Error('No transaction rows found.');
   return out;
 }
-// Derived fields from narration + amounts. Re-run on saved rows each load, so rule changes apply to old data too.
+/* PDF statements: text is read in the browser with pdf.js (loaded on first use, needs internet once). Scanned images are not supported. */
+async function loadPdfJs() {
+  if (window.pdfjsLib) return;
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = () => rej(new Error('The PDF reader could not be loaded. Connect to the internet once and try again.')); document.head.appendChild(s); });
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+async function readPdf(file) {
+  await loadPdfJs();
+  const pdf = await pdfjsLib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
+  const lines = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const items = (await (await pdf.getPage(p)).getTextContent()).items.filter(i => i.str.trim());
+    const rowsY = [];
+    items.sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4]).forEach(i => {
+      const y = i.transform[5], row = rowsY.find(r => Math.abs(r.y - y) < 3);
+      row ? row.it.push(i) : rowsY.push({y, it: [i]});
+    });
+    rowsY.forEach(r => lines.push(r.it.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str.trim()).join('  ')));
+  }
+  if (!lines.join('').trim()) throw new Error('No text found in this PDF (a scanned image cannot be read). Download the Excel/CSV statement from your bank instead.');
+  const DATE = /^\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{1,2}[ \-][A-Za-z]{3}[a-z]*[ \-,]*\d{2,4}|\d{4}-\d{2}-\d{2})/;
+  const NUM = /-?\d{1,3}(?:,\d{2,3})+\.\d{1,2}|-?\d+\.\d{1,2}/g;
+  const out = []; let prev = null, last = null;
+  for (const ln of lines) {
+    const open = ln.match(/(opening balance|balance b\/f|brought forward)/i);
+    if (open) { const n = ln.match(NUM); if (n) prev = toNum(n[n.length - 1]); continue; }
+    const dm = ln.match(DATE), date = dm ? toDate(dm[1]) : null;
+    if (!date || date.getFullYear() < 2000 || date.getFullYear() > 2100) {
+      if (last && !/page \d|statement|generated|total|closing balance|account|branch|www\./i.test(ln) && !ln.match(NUM)) last.nar += ' ' + ln.trim();   // wrapped narration
+      continue;
+    }
+    const rest = ln.slice(dm[0].length).replace(DATE, '');         // drop a second (value) date at the start
+    const nums = [...rest.matchAll(NUM)];
+    if (nums.length < 2) continue;                                  // need an amount and a balance
+    const nb = nums[nums.length - 1], na = nums[nums.length - 2];
+    const bal = toNum(nb[0]), amt = Math.abs(toNum(na[0]));
+    const nar = rest.slice(0, na.index).replace(/\s{2,}/g, ' ').trim() || 'Transaction';
+    let w = 0, d = 0;
+    if (prev !== null && Math.abs(bal - prev - amt) < 0.015) d = amt;
+    else if (prev !== null && Math.abs(prev - bal - amt) < 0.015) w = amt;
+    else if (/cr\.?\s*$/i.test(rest.slice(na.index, nb.index)) || /salary|interest|refund|credit|deposit|received|\bcr\b/i.test(nar)) d = amt; else w = amt;
+    prev = bal;
+    last = {date: iso(date), nar, ref: '', w, d, bal};
+    out.push(last);
+  }
+  if (!out.length) throw new Error('Could not find transactions in this PDF. Try the Excel/CSV version of the statement.');
+  return out.map(t => ({...t, nar: t.nar.trim(), ...classify(t.nar.trim(), t.w, t.d)}));
+}// Derived fields from narration + amounts. Re-run on saved rows each load, so rule changes apply to old data too.
 function classify(nar, w, d) {
   const loan = /^y$/i.test(nar);                                   // narration "Y" = loan given to someone
   const svType = loan || !(w > 0) ? '' : savingType(nar), sv = svType ? w : 0;   // FD / RD / Zerodha / mutual fund
@@ -361,7 +555,13 @@ async function idbDo(mode, fn) {
 const idbPut = (k, v) => idbDo('readwrite', s => s.put(v, k));
 const idbDel = k => idbDo('readwrite', s => s.delete(k));
 const idbGet = k => idbDo('readonly', s => s.get(k));
-const saveFiles = () => { try { localStorage.setItem('stmtFiles', JSON.stringify(FILES.map(({id, name, at, rows}) => ({id, name, at, rows})))); } catch (e) {} };
+// statements are saved twice: IndexedDB (large quota, preferred) and localStorage (fallback)
+const getFilesJson = async () => { try { const j = await idbGet('stmtFilesData'); if (j) return j; } catch (e) {} return localStorage.getItem('stmtFiles'); };
+const saveFiles = () => {
+  const j = JSON.stringify(FILES.map(({id, name, at, rows}) => ({id, name, at, rows})));
+  try { localStorage.setItem('stmtFiles', j); } catch (e) { try { localStorage.removeItem('stmtFiles'); } catch (_) {} }
+  idbPut('stmtFilesData', j).catch(() => {});
+};
 
 function rebuild(keepMonth) {
   const seen = new Set(); ALL = [];
@@ -370,7 +570,7 @@ function rebuild(keepMonth) {
   const ms = [...new Set(ALL.map(t => t.date.slice(0, 7)))].sort();
   MONTH = keepMonth && ms.includes(MONTH) ? MONTH : ms.at(-1);
   if (ALL.length) render(); else { TX = []; emptyState(); }
-  renderFiles(); catRender();
+  renderFiles(); catRender(); reportsRender();
 }
 function renderFiles() {
   $('#fileInfo').innerHTML = FILES.map(f => `<span class="chip">📄 ${esc(f.name)} · ${f.rows.length} rows${f.handle ? ' · linked' : ''}
@@ -381,8 +581,14 @@ function renderFiles() {
   $('#reload').classList.toggle('hide', !FILES.some(f => f.handle));
 }
 async function readRows(file) {
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return readPdf(file);
   const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type: 'array', cellDates: true});
-  return parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: ''}));
+  const out = []; let lastErr;
+  for (const name of wb.SheetNames) {                                  // try every sheet, keep the ones that look like a statement
+    try { out.push(...parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: true, defval: ''}))); } catch (e) { lastErr = e; }
+  }
+  if (!out.length) throw lastErr || new Error('No transactions found.');
+  return out;
 }
 async function addFile(file, handle) {
   $('#err').classList.add('hide');
@@ -443,16 +649,21 @@ function openReport(k) {
     title = (TODAYKEY === iso(new Date()) ? "Today's spend" : 'Latest day spend') + ' · ' + fmtDay(TODAYKEY);
     summary = `${rows.length} transaction(s)`;
     cols = [['Merchant', t => esc(t.merchant)], ['Category', t => esc(t.cat)], narCol, ['Amount', t => inr(t.sp), 'n']];
-  } else if (k === 'week') {
-    const wi = Math.min(Math.floor((+TODAYKEY.slice(8) - 1) / 7), 3), a = wi * 7 + 1, b = wi === 3 ? daysIn(MONTH) : a + 6;
+  } else if (k === 'week' || k === 'lweek') {
+    const wi = k === 'lweek' ? LATIDX : CURIDX, a = wi * 7 + 1, b = wi === 3 ? daysIn(MONTH) : a + 6;
     const inW = d => { const dd = +d.slice(8); return dd >= a && dd <= b; };
     rows = spend.filter(t => inW(t.date)).sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : y.sp - x.sp); total = sum(rows, t => t.sp);
-    title = `Current week spent · Week ${wi + 1} (${a}–${b})`;
+    title = `Week spent · Week ${wi + 1} (${a}–${b})`;
     const dayList = DAYS.filter(d => inW(d.k)).sort((x, y) => x.k < y.k ? 1 : -1);
     summary = `${rows.length} withdrawal(s) over ${dayList.length} day(s). Loans and savings transfers are not included.`;
     extra = '<h3>By day</h3>' + bars(dayList.map(d => [fmtDay(d.k), d.v]), total) + '<h3>By category</h3>' + bars(by(rows, t => t.cat, t => t.sp), total);
     cols = [dateCol, ['Merchant', t => esc(t.merchant)], ['Category', t => esc(t.cat)], ['Amount', t => inr(t.sp), 'n']];
-  } else if (k === 'received') {
+  } else if (k === 'wavg') {
+    const avgD = DAYS.length ? sum(DAYS, d => d.v) / DAYS.length : 0, wk = avgD * 7;
+    rows = [0, 1, 2, 3].map(i => { const a = i * 7 + 1, b = i === 3 ? daysIn(MONTH) : a + 6, ds = DAYS.filter(d => { const n = +d.k.slice(8); return n >= a && n <= b; }); return {name: 'Week ' + (i + 1) + ' (' + a + '–' + b + ')', v: sum(ds, d => d.v), n: ds.length}; }).filter(w => w.n);
+    total = wk; title = 'Weekly average spent'; totalLabel = 'Weekly average';
+    summary = `${inr(wk)} per week = daily average ${inr(avgD)} × 7. Weeks above the average are in red; a week with fewer than 7 days of data is only partly counted.`;
+    cols = [['Week', t => esc(t.name)], ['Days with data', t => t.n, 'n'], ['Spent', t => `<span class="${t.v > wk ? 'crit' : ''}">${inr(t.v)}</span>`, 'n'], ['Vs weekly average', t => (t.v >= wk ? '+' : '−') + inr(Math.abs(Math.round(t.v - wk))), 'n']];  } else if (k === 'received') {
     rows = TX.filter(t => t.d > 0); total = sum(rows, t => t.d); title = 'Total received';
     summary = `${rows.length} credit(s) in ${monthName(MONTH)}`;
     cols = [dateCol, ['Source', t => esc(t.merchant)], narCol, ['Amount', t => inr(t.d), 'n ok']];
@@ -537,11 +748,22 @@ function render() {
       <div class="sub">${TODAYKEY === todayIso ? 'Today' : 'Latest day'} · ${fmtDay(TODAYKEY)} · ${dayN} txn(s)${over ? ' · ✕ over limit' : ''}${TODAYKEY === todayIso && !isToday ? ' · statement ends ' + fmtDay(last) : ''}</div></div>
     <div class="half tap" data-k="avg" role="button" tabindex="0" title="Click for the detailed report">
       <div class="val">${inr(avg)}</div><div class="sub">Daily average · over ${DAYS.length} day(s)</div></div></div>`;
-  const wIdx = Math.min(Math.floor((+TODAYKEY.slice(8) - 1) / 7), 3), wA = wIdx * 7 + 1, wB = wIdx === 3 ? daysIn(MONTH) : wA + 6;
-  const inWeek = t => { const dd = +t.date.slice(8); return dd >= wA && dd <= wB; };
-  const weekSpent = spend.filter(inWeek).reduce((a, t) => a + t.sp, 0), weekDays = DAYS.filter(d => { const dd = +d.k.slice(8); return dd >= wA && dd <= wB; }).length;
-  const weekCard = `<div class="card tap" data-k="week" role="button" tabindex="0" title="Click for the detailed report"><div class="lbl">Current week spent</div><div class="val">${inr(weekSpent)}</div>
-    <div class="sub">Week ${wIdx + 1} · ${wA}–${wB} ${monthName(MONTH)}${weekDays ? ' · avg ' + inr(Math.round(weekSpent / weekDays)) + '/day' : ''}</div></div>`;
+  // current calendar week (may have no statement data yet), the latest week that does have data, and the weekly average
+  const weekOf = day => Math.min(Math.floor((day - 1) / 7), 3);
+  const curIdx = weekOf(+TODAYKEY.slice(8)), latIdx = weekOf(+last.slice(8));
+  const staleWeek = curIdx * 7 + 1 > +last.slice(8);   // statement ends before this week starts
+  CURIDX = curIdx; LATIDX = latIdx;
+  const wInfo = i => {
+    const a = i * 7 + 1, b = i === 3 ? daysIn(MONTH) : a + 6, inW = dd => dd >= a && dd <= b;
+    return {a, b, sp: spend.filter(t => inW(+t.date.slice(8))).reduce((s, t) => s + t.sp, 0), days: DAYS.filter(d => inW(+d.k.slice(8))).length};
+  };
+  const cw = wInfo(curIdx), lw = wInfo(latIdx), wavg = avg * 7;
+  const tapAttr = 'role="button" tabindex="0" title="Click for the detailed report"';
+  const weekCard = `<div class="card"><div class="lbl">Weekly spent</div>
+    <div class="half tap" data-k="week" ${tapAttr}><div class="val">${inr(cw.sp)}</div>
+      <div class="sub">Current week · Week ${curIdx + 1} · ${cw.a}–${cw.b} ${monthName(MONTH)}${cw.days ? ' · avg ' + inr(Math.round(cw.sp / cw.days)) + '/day' : staleWeek ? ' · no data yet (statement ends ' + fmtDay(last) + ')' : ''}</div></div>
+    ${staleWeek ? `<div class="half tap" data-k="lweek" ${tapAttr}><div class="val">${inr(lw.sp)}</div><div class="sub">Latest week with data · Week ${latIdx + 1} · ${lw.a}–${lw.b}</div></div>` : ''}
+    <div class="half tap" data-k="wavg" ${tapAttr}><div class="val">${inr(wavg)}</div><div class="sub">Weekly average · daily average × 7</div></div></div>`;
   $('#kpis').innerHTML = todayCard + weekCard + [
     ['Total received (month)', inr(totalIn), TX.filter(t => t.d > 0).length + ' credits', ''],
     ['Total spent (month)', inr(totalSpent), spend.length + ' withdrawals', ''],
@@ -567,9 +789,9 @@ function render() {
   drawMonths(months);
 
   const lim = $('#limit');
-  if (!lim.value) lim.value = Math.max(100, Math.round(avg * 1.5 / 100) * 100);
+  if (!lim.value) lim.value = localStorage.getItem('stmtLimit') || Math.max(100, Math.round(avg * 1.5 / 100) * 100);
   $('#limitHint').textContent = '(default = 1.5 × daily average)';
-  lim.oninput = drawDaily;
+  lim.oninput = () => { try { localStorage.setItem('stmtLimit', lim.value); } catch (e) {} drawDaily(); };
   drawDaily();
 
   // categories
@@ -578,16 +800,17 @@ function render() {
   const budgets = JSON.parse(localStorage.getItem('stmtBudgets') || '{}');
   const cats = Object.entries(cat).sort((a, b) => b[1] - a[1]), max = cats[0][1];
   $('#cats').innerHTML = savingsRow + cats.map(([k, v], i) => {
-    const b = +budgets[k] || 0, over = b && v > b, warn = b && !over && v >= b * .8;
-    return `<div class="row"><div class="bar"><span>${esc(k)} ${i === 0 ? '<span class="sub">· biggest</span>' : ''}</span>
-      <span class="${over ? 'crit' : warn ? 'warnt' : ''}">${over ? '✕ Over by ' + inr(v - b) + ' · ' : warn ? '⚠ ' + Math.round(v / b * 100) + '% of budget · ' : ''}${inr(v)} <span class="sub">(${Math.round(v / totalSpent * 100)}%)</span></span></div>
+    const b = +budgets[k] || 0, over = b && v > b, warn = b && !over && v >= b * warnFrac();
+    return `<div class="row cc ${over ? 'over' : warn ? 'warn' : ''}"><div class="bar"><span>${esc(k)} ${i === 0 ? '<span class="sub">· biggest</span>' : ''}${over ? ' <span class="badge over">OVER</span>' : warn ? ' <span class="badge warn">NEAR LIMIT</span>' : ''}</span>
+      <span class="${over ? 'crit' : warn ? 'warnt' : ''}">${inr(v)}${b ? ` <span class="sub">of ${inr(b)}</span>` : ''} <span class="sub">(${Math.round(v / totalSpent * 100)}%)</span></span></div>
       <div class="meter"><i class="${over ? 'bad' : warn ? 'warn' : ''}" style="width:${(b ? Math.min(v / b, 1) : v / max) * 100}%"></i></div>
-      <div class="sub">Budget ₹ <input class="budget" type="number" min="0" data-cat="${esc(k)}" value="${b || ''}" placeholder="set"></div></div>`;
+      <div class="bar"><span class="${over ? 'crit' : warn ? 'warnt' : b ? 'ok' : 'sub'}">${!b ? 'No limit set' : over ? '✕ Over by ' + inr(v - b) : (warn ? '⚠ ' : '') + inr(b - v) + ' left · ' + Math.round(v / b * 100) + '% used'}</span>
+        <span class="sub">Limit ₹ <input class="budget" type="number" min="0" data-cat="${esc(k)}" value="${b || ''}" placeholder="set"></span></div></div>`;
   }).join('');
   document.querySelectorAll('.budget').forEach(i => i.onchange = () => {
     budgets[i.dataset.cat] = i.value; localStorage.setItem('stmtBudgets', JSON.stringify(budgets)); render();
   });
-  catRender();
+  catRender(); reportsRender();
 
   const ms = Object.entries(mer).sort((a, b) => b[1].v - a[1].v).slice(0, 8), mm = ms[0][1].v;
   $('#merch').innerHTML = ms.map(([k, o]) => `<div class="row"><div class="bar"><span>${esc(k)} <span class="sub">· ${o.n} txn${o.n > 1 ? 's' : ''}</span></span><span>${inr(o.v)}</span></div><div class="meter"><i style="width:${o.v / mm * 100}%"></i></div></div>`).join('');
@@ -688,7 +911,7 @@ const fileIn = $('#file');
 $('#pick').onclick = async () => {
   if (!window.showOpenFilePicker) return fileIn.click();
   try {
-    const hs = await showOpenFilePicker({multiple: true, types: [{description: 'Bank statement', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.ms-excel': ['.xls', '.csv']}}]});
+    const hs = await showOpenFilePicker({multiple: true, types: [{description: 'Bank statement', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.ms-excel': ['.xls', '.csv'], 'application/pdf': ['.pdf']}}]});
     for (const h of hs) await addFile(await h.getFile(), h);
   } catch (e) { if (e.name !== 'AbortError') fileIn.click(); }
 };
@@ -708,7 +931,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.ser
 emptyState();
 // restore all added statements: instantly from the saved copy, then refresh from linked files if the browser allows
 (async () => {
-  try { FILES = JSON.parse(localStorage.getItem('stmtFiles') || '[]').map(f => ({...f, handle: null})); } catch (e) {}
+  try { FILES = JSON.parse((await getFilesJson()) || '[]').map(f => ({...f, handle: null})); } catch (e) {}
   if (!FILES.length) { try { const o = JSON.parse(localStorage.getItem('stmtCache') || 'null'); if (o && o.rows) FILES = [{id: 'legacy', name: o.name, at: o.at, rows: o.rows, handle: null}]; } catch (e) {} }
   for (const f of FILES) { try { f.handle = (await idbGet(f.id === 'legacy' ? 'file' : f.id)) || null; } catch (e) {} }
   if (FILES.length) { rebuild(false); reloadAll(false); }
@@ -722,49 +945,279 @@ function setNav(open) {
 $('#navBtn').onclick = () => setNav(true);
 function showView(v, keepNav) {
   if (!keepNav) setNav(false);   // hide the menu once an option is chosen
-  ['Report', 'Cats', 'Split'].forEach(n => $('#view' + n).classList.toggle('hide', n !== v));
+  ['Report', 'Reports', 'Stocks', 'Cats', 'Split', 'Backup', 'Settings'].forEach(n => $('#view' + n).classList.toggle('hide', n !== v));
+  if (v === 'Stocks') stRender();
+  if (v === 'Reports') reportsRender();
+  if (v === 'Settings') { profRender(); $('#setTheme').value = SET.theme === 'light' ? 'light' : 'dark'; $('#setWarn').value = Math.round(warnFrac() * 100); }
   if (v === 'Cats') catRender();
-  document.querySelectorAll('#side button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'Backup') bkRender();
+  const inSettings = ['Settings', 'Cats', 'Backup'].includes(v);
+  document.querySelectorAll('#side button').forEach(b => b.classList.toggle('on', b.dataset.view === v || (inSettings && b.dataset.view === 'Settings')));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   try { localStorage.setItem('stmtView', v); } catch (e) {}
   if (v === 'Split') spRender();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('#side button').forEach(b => b.onclick = () => showView(b.dataset.view));
 
+/* ---------- My Stock List (holdings + watchlist; prices typed in by the user) ---------- */
+let STK = [], stEdit = null;
+try { const s = JSON.parse(localStorage.getItem('stmtStocks') || '[]'); if (Array.isArray(s)) STK = s; } catch (e) {}
+const stSave = () => { try { localStorage.setItem('stmtStocks', JSON.stringify(STK)); return true; } catch (e) { return false; } };
+const stNum = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isNaN(n) || n < 0 ? 0 : n; };
+const stMsg = t => { const e = $('#stErr'); e.textContent = t || ''; e.classList.toggle('hide', !t); };
+const signed = v => (v < 0 ? '−' : v > 0 ? '+' : '') + inr(Math.abs(Math.round(v * 100) / 100));
+function stRender() {
+  const q = $('#stQ').value.trim().toLowerCase();
+  const calc = s => { const inv = s.qty * s.buy, has = s.cur > 0, val = has ? s.qty * s.cur : 0; return {inv, has, val, pnl: has ? val - inv : 0, pct: has && inv > 0 ? (val - inv) / inv * 100 : 0}; };
+  const all = STK.map(s => ({s, c: calc(s)}));
+  const held = all.filter(x => x.s.qty > 0), valued = held.filter(x => x.c.has);
+  const inv = held.reduce((a, x) => a + x.c.inv, 0), invV = valued.reduce((a, x) => a + x.c.inv, 0), val = valued.reduce((a, x) => a + x.c.val, 0), pnl = val - invV;
+  const kp = (l, v, sub, c) => `<div class="card"><div class="lbl">${l}</div><div class="val ${c || ''}">${v}</div><div class="sub">${sub || ''}</div></div>`;
+  $('#stKpis').innerHTML = kp('Invested', inr(Math.round(inv)), held.length + ' holding(s)') + kp('Current value', inr(Math.round(val)), valued.length === held.length ? 'all priced' : valued.length + ' of ' + held.length + ' priced')
+    + kp('Total P&amp;L', valued.length ? signed(pnl) : '–', valued.length && invV ? (pnl >= 0 ? '▲ ' : '▼ ') + Math.abs(pnl / invV * 100).toFixed(2) + '%' : 'add current prices', pnl < 0 ? 'crit' : pnl > 0 ? 'ok' : '')
+    + kp('Watchlist', all.length - held.length, 'quantity 0');
+  const list = all.filter(x => !q || (x.s.sym + ' ' + x.s.name).toLowerCase().includes(q));
+  $('#stRows').innerHTML = list.length ? list.map(({s, c}) => {
+    const hit = s.tgt > 0 && s.cur >= s.tgt, stop = s.sl > 0 && s.cur > 0 && s.cur <= s.sl;
+    const status = stop ? '<span class="badge over">STOP-LOSS</span>' : hit ? '<span class="badge warn">TARGET HIT</span>' : s.qty > 0 ? '<span class="sub">Holding</span>' : '<span class="sub">Watching</span>';
+    const tip = [s.tgt > 0 ? 'Target ' + inr(s.tgt) : '', s.sl > 0 ? 'Stop-loss ' + inr(s.sl) : '', s.upd ? 'Price as of ' + s.upd : '', s.note].filter(Boolean).join(' · ');
+    return `<tr style="${stop ? 'background:rgba(229,98,95,.12)' : hit ? 'background:rgba(232,185,35,.12)' : ''}"><td title="${esc(tip)}"><b>${esc(s.sym)}</b><div class="sub" style="white-space:normal">${esc(s.name || '')}${s.note ? ' · ' + esc(s.note) : ''}</div></td>
+      <td class="n">${s.qty || '–'}</td><td class="n">${s.buy ? inr(s.buy) : '–'}</td>
+      <td class="n"><input class="budget" type="number" min="0" step="any" data-stcur="${s.id}" value="${s.cur || ''}" placeholder="price" style="width:90px"></td>
+      <td class="n">${s.qty ? inr(Math.round(c.inv)) : '–'}</td><td class="n">${s.qty && c.has ? inr(Math.round(c.val)) : '–'}</td>
+      <td class="n ${c.pnl < 0 ? 'crit' : c.pnl > 0 ? 'ok' : ''}">${s.qty && c.has ? signed(c.pnl) : '–'}</td><td class="n ${c.pnl < 0 ? 'crit' : c.pnl > 0 ? 'ok' : ''}">${s.qty && c.has && c.inv ? (c.pct > 0 ? '+' : '') + c.pct.toFixed(2) + '%' : '–'}</td>
+      <td>${status}</td><td class="n"><button class="btn ghost" data-stedit="${s.id}" title="Edit" style="padding:4px 8px">✎</button> <button class="btn ghost" data-stdel="${s.id}" title="Delete" style="padding:4px 8px">✕</button></td></tr>`;
+  }).join('') : `<tr><td colspan="10" class="sub">${STK.length ? 'No match.' : 'No stocks yet. Add your first one above.'}</td></tr>`;
+  $('#stFoot').innerHTML = held.length ? `<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="n"><b>${inr(Math.round(inv))}</b></td><td class="n"><b>${valued.length ? inr(Math.round(val)) : '–'}</b></td><td class="n ${pnl < 0 ? 'crit' : 'ok'}"><b>${valued.length ? signed(pnl) : '–'}</b></td><td class="n ${pnl < 0 ? 'crit' : 'ok'}"><b>${valued.length && invV ? (pnl > 0 ? '+' : '') + (pnl / invV * 100).toFixed(2) + '%' : '–'}</b></td><td></td><td></td></tr>` : '';
+  document.querySelectorAll('[data-stcur]').forEach(i => i.onchange = () => { const s = STK.find(x => String(x.id) === i.dataset.stcur); if (!s) return; s.cur = stNum(i.value); s.upd = fmtDay(iso(new Date())); stSave(); stRender(); });
+  document.querySelectorAll('[data-stdel]').forEach(b => b.onclick = () => { const s = STK.find(x => String(x.id) === b.dataset.stdel); if (s && confirm('Remove ' + s.sym + ' from your list?')) { STK = STK.filter(x => x !== s); stSave(); if (stEdit === s.id) stReset(); stRender(); } });
+  document.querySelectorAll('[data-stedit]').forEach(b => b.onclick = () => {
+    const s = STK.find(x => String(x.id) === b.dataset.stedit); if (!s) return; stEdit = s.id;
+    $('#stSym').value = s.sym; $('#stName').value = s.name || ''; $('#stQty').value = s.qty || ''; $('#stBuy').value = s.buy || ''; $('#stCur').value = s.cur || ''; $('#stTgt').value = s.tgt || ''; $('#stSl').value = s.sl || ''; $('#stNote').value = s.note || '';
+    $('#stFormTitle').textContent = 'Edit ' + s.sym; $('#stAdd').textContent = 'Update stock'; $('#stCancel').classList.remove('hide'); $('#stSym').focus(); window.scrollTo(0, 0);
+  });
+}
+function stReset() {
+  stEdit = null; ['#stSym', '#stName', '#stQty', '#stBuy', '#stCur', '#stTgt', '#stSl', '#stNote'].forEach(s => $(s).value = '');
+  $('#stFormTitle').textContent = 'Add a stock'; $('#stAdd').textContent = 'Add stock'; $('#stCancel').classList.add('hide'); stMsg('');
+}
+$('#stAdd').onclick = () => {
+  const sym = $('#stSym').value.trim().toUpperCase();
+  if (!sym) return stMsg('Enter the stock symbol.');
+  const qty = stNum($('#stQty').value), buy = stNum($('#stBuy').value);
+  if (qty > 0 && !(buy > 0)) return stMsg('Enter the average buy price for the shares you hold (or set quantity 0 for a watchlist entry).');
+  const rec = {sym, name: $('#stName').value.trim(), qty, buy, cur: stNum($('#stCur').value), tgt: stNum($('#stTgt').value), sl: stNum($('#stSl').value), note: $('#stNote').value.trim()};
+  const old = STK.find(x => x.id === stEdit);
+  if (old) { rec.upd = rec.cur !== old.cur ? fmtDay(iso(new Date())) : old.upd; Object.assign(old, rec); }
+  else { rec.id = Date.now() + Math.floor(Math.random() * 1000); rec.upd = rec.cur ? fmtDay(iso(new Date())) : ''; STK.push(rec); }
+  if (!stSave()) return stMsg('Could not save (browser storage is blocked or full).');
+  stReset(); stRender();
+};
+$('#stCancel').onclick = stReset;
+$('#stSaveBtn').onclick = () => flashSaved('#stSaved', stSave());
+$('#stQ').oninput = stRender;
+['#stSym', '#stName', '#stQty', '#stBuy', '#stCur', '#stTgt', '#stSl', '#stNote'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter') $('#stAdd').click(); });
+
+/* ---------- Reports: Monthly / Weekly ---------- */
+let RT = 'Monthly';
+const sumBy = (arr, f) => arr.reduce((a, t) => a + f(t), 0);
+const monthShort = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleString('en', {month: 'short', year: '2-digit'});
+const topCat = arr => { const c = {}; arr.filter(t => t.sp > 0).forEach(t => c[t.cat] = (c[t.cat] || 0) + t.sp); const e = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return e ? e[0] + ' (' + inr(Math.round(e[1])) + ')' : '–'; };
+// colour a cell against a category limit: red = over, yellow = near
+const limStyle = (v, b) => !(b > 0) || !v ? '' : v > b ? 'background:rgba(229,98,95,.18)' : v >= b * warnFrac() ? 'background:rgba(232,185,35,.18)' : '';
+const limCls = (v, b) => !(b > 0) || !v ? '' : v > b ? 'crit' : v >= b * warnFrac() ? 'warnt' : '';
+// every category: those with spending first (largest first), then the rest (defaults, your own) with no spending
+function allCatNames(spent) {
+  const names = [...new Set([...DEFAULT_CATS, ...CUSTOM.map(c => c.name), ...Object.keys(spent)])].filter(n => !HIDE.includes(n) || spent[n] > 0);
+  const order = n => names.indexOf(n);
+  return names.sort((a, b) => (spent[b] || 0) - (spent[a] || 0) || order(a) - order(b));
+}
+function rptChart(items, aName, bName) {
+  const Wd = Math.max(420, items.length * 80), H = 220, pl = 52, pb = 24, pt = 8, max = Math.max(...items.map(i => Math.max(i.a, i.b)), 1);
+  const Y = v => H - pb - v / max * (H - pb - pt), bw = (Wd - pl) / items.length;
+  let g = '';
+  [0, .5, 1].forEach(f => { const y = Y(max * f); g += `<line x1="${pl}" x2="${Wd}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${pl - 5}" y="${y + 3}" text-anchor="end">${inr(Math.round(max * f))}</text>`; });
+  items.forEach((it, i) => {
+    const x = pl + i * bw + bw * .15, w = bw * .33;
+    [[it.a, 'var(--blue)', aName], [it.b, 'var(--green)', bName]].forEach(([v, c, n], j) => { if (v > 0) g += `<rect x="${x + j * (w + 2)}" y="${Y(v)}" width="${w}" height="${H - pb - Y(v)}" rx="3" fill="${c}" data-tip="${esc(it.label)} ${n}: ${inr(Math.round(v))}"/>`; });
+    g += `<text x="${pl + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(it.label)}</text>`;
+  });
+  g += `<line x1="${pl}" x2="${Wd}" y1="${H - pb}" y2="${H - pb}" stroke="var(--muted)"/>`;
+  return `<div class="tw" style="max-height:none"><svg viewBox="0 0 ${Wd} ${H}" style="min-width:${Wd}px" role="img">${g}</svg></div>
+    <div class="sub" style="display:flex;gap:14px"><span><b style="color:var(--blue)">■</b> ${aName}</span><span><b style="color:var(--green)">■</b> ${bName}</span></div>`;
+}
+function reportsRender() {
+  document.querySelectorAll('#rptTabs button').forEach(b => b.classList.toggle('on', b.dataset.rt === RT));
+  const box = $('#rptBody'), wrap = $('#rptMonthWrap');
+  if (!ALL.length) { wrap.classList.add('hide'); $('#rptSub').textContent = ''; box.innerHTML = '<div class="card"><div class="sub">Add a bank statement in “Bank report analysis” to see these reports.</div></div>'; return; }
+  const months = [...new Set(ALL.map(t => t.date.slice(0, 7)))].sort();
+  wrap.classList.toggle('hide', RT !== 'Weekly');
+  $('#rptMonth').innerHTML = months.map(m => `<option value="${m}" ${m === MONTH ? 'selected' : ''}>${monthName(m)}</option>`).join('');
+  $('#rptMonth').onchange = e => { MONTH = e.target.value; render(); };
+  RT === 'Monthly' ? rptMonthly(box, months) : RT === 'Weekly' ? rptWeekly(box) : rptRange(box, months, RT);
+  tipBind(box);
+}
+document.querySelectorAll('#rptTabs button').forEach(b => b.onclick = () => { RT = b.dataset.rt; try { localStorage.setItem('stmtRT', RT); } catch (e) {} reportsRender(); });
+try { if (['Monthly', 'Weekly', 'Six', 'Year', 'Custom'].includes(localStorage.getItem('stmtRT'))) RT = localStorage.getItem('stmtRT'); } catch (e) {}
+function rptMonthly(box, months) {
+  $('#rptSub').textContent = 'Month by month · ' + months.length + ' month(s) of statements';
+  const R = months.map(m => {
+    const t = ALL.filter(x => x.date.startsWith(m)), ds = t.map(x => x.date).sort();
+    const span = Math.round((new Date(ds.at(-1)) - new Date(ds[0])) / 864e5) + 1, sp = sumBy(t, x => x.sp), rc = sumBy(t, x => x.d);
+    return {m, t, sp, rc, sv: sumBy(t, x => x.sv), ln: sumBy(t, x => x.loan), avg: sp / span, top: topCat(t)};
+  });
+  const maxSp = Math.max(...R.map(r => r.sp));
+  const budgets = getBudgets();
+  const cats = {}; ALL.filter(t => t.sp > 0).forEach(t => cats[t.cat] = (cats[t.cat] || 0) + t.sp);
+  const catList = allCatNames(cats);
+  const shown = R.slice(-6);   // matrix: last 6 months
+  const bySpend = (r, c) => sumBy(r.t.filter(x => x.sp > 0 && x.cat === c), x => x.sp);
+  box.innerHTML = `
+    <div class="card"><h2>Spent vs received</h2>${rptChart(R.map(r => ({label: monthShort(r.m), a: r.sp, b: r.rc})), 'spent', 'received')}</div>
+    <div class="card"><h2>Monthly report <span class="sub">· click a row to open that month in Weekly</span></h2>
+      <div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Month</th><th class="n">Received</th><th class="n">Spent</th><th class="n">Savings</th><th class="n">Loan given</th><th class="n">Net</th><th class="n">Daily avg</th><th>Top category</th></tr></thead><tbody>${
+      R.map(r => `<tr data-m="${r.m}" style="cursor:pointer;${r.m === MONTH ? 'font-weight:600' : ''}"><td>${monthName(r.m)}</td><td class="n">${inr(Math.round(r.rc))}</td>
+        <td class="n ${r.sp === maxSp && maxSp > 0 && R.length > 1 ? 'crit' : ''}">${r.sp === maxSp && maxSp > 0 && R.length > 1 ? '▲ ' : ''}${inr(Math.round(r.sp))}</td>
+        <td class="n ok">${inr(Math.round(r.sv))}</td><td class="n">${inr(Math.round(r.ln))}</td>
+        <td class="n ${r.rc - r.sp < 0 ? 'crit' : 'ok'}">${r.rc - r.sp < 0 ? '−' : ''}${inr(Math.abs(Math.round(r.rc - r.sp)))}</td><td class="n">${inr(Math.round(r.avg))}</td><td class="sub">${esc(r.top)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><h2>Category by month <span class="sub">· last ${shown.length} month(s) · <span class="warnt">yellow</span> near limit, <span class="crit">red</span> over limit</span></h2>
+      <div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Category</th><th class="n">Limit</th>${shown.map(r => `<th class="n">${monthShort(r.m)}</th>`).join('')}</tr></thead><tbody>${
+      catList.map(c => { const b = +budgets[c] || 0; return `<tr><td>${esc(c)}</td><td class="n sub">${b ? inr(b) : '–'}</td>${shown.map(r => { const v = bySpend(r, c); return `<td class="n ${limCls(v, b)}" style="${limStyle(v, b)}">${v ? inr(Math.round(v)) : '–'}</td>`; }).join('')}</tr>`; }).join('')}
+      <tr><td><b>Total</b></td><td></td>${shown.map(r => `<td class="n"><b>${inr(Math.round(r.sp))}</b></td>`).join('')}</tr></tbody></table></div></div>`;
+  box.querySelectorAll('tr[data-m]').forEach(r => r.onclick = () => { MONTH = r.dataset.m; RT = 'Weekly'; render(); });
+}
+function rptWeekly(box) {
+  const last = daysIn(MONTH), todayIso = iso(new Date());
+  const W = [[1, 7], [8, 14], [15, 21], [22, last]].map(([a, b], i) => ({name: 'Week ' + (i + 1), a, b, t: [], days: 0}));
+  const wk = day => Math.min(Math.floor((day - 1) / 7), 3);
+  TX.forEach(t => W[wk(+t.date.slice(8))].t.push(t));
+  DAYS.forEach(d => W[wk(+d.k.slice(8))].days++);
+  W.forEach(w => { w.sp = sumBy(w.t, x => x.sp); w.rc = sumBy(w.t, x => x.d); w.n = w.t.filter(x => x.sp > 0).length; });
+  const maxSp = Math.max(...W.map(w => w.sp)), totSp = sumBy(W, w => w.sp);
+  const curW = todayIso.slice(0, 7) === MONTH ? wk(+todayIso.slice(8)) : -1;
+  $('#rptSub').textContent = monthName(MONTH) + ' · week 4 covers day 22 to month end';
+  const budgets = getBudgets(), cats = {};
+  TX.filter(t => t.sp > 0).forEach(t => cats[t.cat] = (cats[t.cat] || 0) + t.sp);
+  const catList = allCatNames(cats);
+  box.innerHTML = `
+    <div class="card"><h2>Spent vs received · ${esc(monthName(MONTH))}</h2>${rptChart(W.map(w => ({label: w.name, a: w.sp, b: w.rc})), 'spent', 'received')}</div>
+    <div class="card"><h2>Weekly report</h2>
+      <div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Week</th><th class="n">Spent</th><th class="n">Received</th><th class="n">Withdrawals</th><th class="n">Daily avg</th><th class="n">% of month</th><th>Top category</th></tr></thead><tbody>${
+      W.map((w, i) => `<tr style="${i === curW ? 'font-weight:600' : ''}"><td>${w.name} <span class="sub">(${w.a}–${w.b})${i === curW ? ' · now' : ''}</span></td>
+        <td class="n ${w.sp === maxSp && maxSp > 0 ? 'crit' : ''}">${w.sp === maxSp && maxSp > 0 ? '▲ ' : ''}${inr(Math.round(w.sp))}</td><td class="n">${inr(Math.round(w.rc))}</td><td class="n">${w.n}</td>
+        <td class="n">${w.days ? inr(Math.round(w.sp / w.days)) : '–'}</td><td class="n">${totSp ? Math.round(w.sp / totSp * 100) + '%' : '–'}</td><td class="sub">${esc(topCat(w.t))}</td></tr>`).join('')}
+      <tr><td><b>Month</b></td><td class="n"><b>${inr(Math.round(totSp))}</b></td><td class="n"><b>${inr(Math.round(sumBy(W, w => w.rc)))}</b></td><td class="n"><b>${sumBy(W, w => w.n)}</b></td><td class="n"><b>${inr(Math.round(totSp / Math.max(DAYS.length, 1)))}</b></td><td></td><td></td></tr></tbody></table></div></div>
+    <div class="card"><h2>Category by week <span class="sub">· month total is checked against the limit · <span class="warnt">yellow</span> near, <span class="crit">red</span> over</span></h2>
+      <div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Category</th>${W.map(w => `<th class="n">${w.name}</th>`).join('')}<th class="n">Month</th><th class="n">Limit</th></tr></thead><tbody>${
+      catList.map(c => { const b = +budgets[c] || 0, v = cats[c] || 0; return `<tr><td>${esc(c)}</td>${W.map(w => { const x = sumBy(w.t.filter(y => y.sp > 0 && y.cat === c), y => y.sp); return `<td class="n">${x ? inr(Math.round(x)) : '–'}</td>`; }).join('')}
+        <td class="n ${limCls(v, b)}" style="${limStyle(v, b)}"><b>${v ? inr(Math.round(v)) : '–'}</b></td><td class="n sub">${b ? inr(b) : '–'}</td></tr>`; }).join('')}
+      <tr><td><b>Total</b></td>${W.map(w => `<td class="n"><b>${inr(Math.round(w.sp))}</b></td>`).join('')}<td class="n"><b>${inr(Math.round(totSp))}</b></td><td class="n sub">${inr(sumBy(catList, c => +budgets[c] || 0))}</td></tr></tbody></table></div></div>`;
+}
+
+/* ---------- Reports: 6 months / Yearly / Custom dates (all read from the statements saved on this device) ---------- */
+let RNG = {year: '', from: '', to: ''};
+try { Object.assign(RNG, JSON.parse(localStorage.getItem('stmtRange') || '{}') || {}); } catch (e) {}
+const saveRng = () => { try { localStorage.setItem('stmtRange', JSON.stringify(RNG)); } catch (e) {} };
+const dObj = s => new Date(s + 'T00:00:00'), dayCount = (a, b) => Math.round((dObj(b) - dObj(a)) / 864e5) + 1;
+function rptRange(box, months, kind) {
+  const dmin = ALL[0].date, dmax = ALL.at(-1).date;
+  let from, to, title, ctl = '';
+  if (kind === 'Six') {
+    const lm = months.at(-1); from = iso(new Date(+lm.slice(0, 4), +lm.slice(5) - 6, 1)); to = dmax; title = 'Last 6 months';
+  } else if (kind === 'Year') {
+    const years = [...new Set(months.map(m => m.slice(0, 4)))].sort();
+    if (!years.includes(RNG.year)) RNG.year = years.at(-1);
+    from = RNG.year + '-01-01'; to = RNG.year + '-12-31'; title = 'Year ' + RNG.year;
+    ctl = `<label class="lbl">Year <select id="rgYear">${years.map(y => `<option ${y === RNG.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>`;
+  } else {
+    from = RNG.from || dmin; to = RNG.to || dmax; if (from > to) [from, to] = [to, from]; title = 'Custom dates';
+    ctl = `<label class="lbl">From <input type="date" id="rgFrom" value="${from}"></label> <label class="lbl">To <input type="date" id="rgTo" value="${to}"></label>
+      <button class="btn ghost" id="rgAll">All data</button>`;
+  }
+  const f = from < dmin ? dmin : from, e = to > dmax ? dmax : to;   // clamp to the days that have statement data
+  const t = f <= e ? ALL.filter(x => x.date >= f && x.date <= e) : [];
+  const ctlHtml = ctl ? `<div class="card"><div class="flex">${ctl}</div></div>` : '';
+  const bind = () => {
+    const y = $('#rgYear'); if (y) y.onchange = () => { RNG.year = y.value; saveRng(); reportsRender(); };
+    const a = $('#rgFrom'), b = $('#rgTo');
+    if (a) a.onchange = b.onchange = () => { RNG.from = a.value; RNG.to = b.value; saveRng(); reportsRender(); };
+    const all = $('#rgAll'); if (all) all.onclick = () => { RNG.from = RNG.to = ''; saveRng(); reportsRender(); };
+  };
+  if (!t.length) { $('#rptSub').textContent = title; box.innerHTML = ctlHtml + '<div class="card"><div class="sub">No transactions in this period. Statements saved on this device cover ' + fmtDay(dmin) + ' to ' + fmtDay(dmax) + '.</div></div>'; bind(); return; }
+  const first = t[0].date, last = t.at(-1).date, span = dayCount(first, last);
+  const sp = sumBy(t, x => x.sp), rc = sumBy(t, x => x.d), sv = sumBy(t, x => x.sv), ln = sumBy(t, x => x.loan);
+  $('#rptSub').textContent = title + ' · ' + fmtDay(first) + ' to ' + fmtDay(last) + ' · ' + span + ' day(s) · ' + t.length + ' transactions';
+  const ms = [...new Set(t.map(x => x.date.slice(0, 7)))].sort();
+  // monthly limits scaled by how much of each month the period covers
+  let frac = 0;
+  for (let c = new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, 1); iso(c) <= e; c.setMonth(c.getMonth() + 1)) {
+    const k = iso(c).slice(0, 7), ms0 = k + '-01', me0 = k + '-' + String(daysIn(k)).padStart(2, '0');
+    frac += dayCount(f > ms0 ? f : ms0, e < me0 ? e : me0) / daysIn(k);
+  }
+  // chart buckets: months, or 7-day blocks inside a single month
+  let items;
+  if (ms.length >= 2) items = ms.map(m => { const x = t.filter(y => y.date.startsWith(m)); return {label: monthShort(m), a: sumBy(x, y => y.sp), b: sumBy(x, y => y.d)}; });
+  else { const n = Math.ceil(span / 7); items = Array.from({length: n}, (_, i) => { const x = t.filter(y => Math.floor((dayCount(first, y.date) - 1) / 7) === i); const s = new Date(dObj(first)); s.setDate(s.getDate() + i * 7); return {label: fmtDay(iso(s)).slice(0, 5), a: sumBy(x, y => y.sp), b: sumBy(x, y => y.d)}; }); }
+  const budgets = getBudgets(), cats = {};
+  t.filter(x => x.sp > 0).forEach(x => cats[x.cat] = (cats[x.cat] || 0) + x.sp);
+  const catList = allCatNames(cats), net = rc - sp;
+  const kp = (l, v, c) => `<div class="card"><div class="lbl">${l}</div><div class="val ${c || ''}">${v}</div></div>`;
+  const shown = ms.slice(-12);
+  const mrow = m => { const x = t.filter(y => y.date.startsWith(m)); const s = sumBy(x, y => y.sp), r = sumBy(x, y => y.d); return {m, x, s, r}; };
+  const MR = ms.map(mrow);
+  box.innerHTML = ctlHtml + `
+    <div class="grid">${kp('Total received', inr(Math.round(rc)))}${kp('Total spent', inr(Math.round(sp)))}${kp('Savings (FD · RD · MF)', inr(Math.round(sv)), 'ok')}${kp('Loan given', inr(Math.round(ln)))}
+      ${kp('Net (received − spent)', (net < 0 ? '−' : '') + inr(Math.abs(Math.round(net))), net < 0 ? 'crit' : 'ok')}${kp('Daily average spent', inr(Math.round(sp / span)))}</div>
+    <div class="card"><h2>Spent vs received · ${items.length > 1 && ms.length >= 2 ? 'by month' : 'by week'}</h2>${rptChart(items, 'spent', 'received')}</div>
+    ${ms.length >= 2 ? `<div class="card"><h2>Month by month</h2><div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Month</th><th class="n">Received</th><th class="n">Spent</th><th class="n">Net</th><th>Top category</th></tr></thead><tbody>${
+      MR.map(r => `<tr><td>${monthName(r.m)}</td><td class="n">${inr(Math.round(r.r))}</td><td class="n">${inr(Math.round(r.s))}</td><td class="n ${r.r - r.s < 0 ? 'crit' : 'ok'}">${r.r - r.s < 0 ? '−' : ''}${inr(Math.abs(Math.round(r.r - r.s)))}</td><td class="sub">${esc(topCat(r.x))}</td></tr>`).join('')}
+      <tr><td><b>Total</b></td><td class="n"><b>${inr(Math.round(rc))}</b></td><td class="n"><b>${inr(Math.round(sp))}</b></td><td class="n"><b>${net < 0 ? '−' : ''}${inr(Math.abs(Math.round(net)))}</b></td><td></td></tr></tbody></table></div></div>` : ''}
+    <div class="card"><h2>Category totals <span class="sub">· limits are monthly, scaled to this period (${frac.toFixed(1)} month${frac.toFixed(1) === '1.0' ? '' : 's'}) · <span class="warnt">yellow</span> near, <span class="crit">red</span> over</span></h2>
+      <div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Category</th><th class="n">Spent</th><th class="n">% of spent</th><th class="n">Limit for period</th></tr></thead><tbody>${
+      catList.map(c => { const v = cats[c] || 0, b = (+budgets[c] || 0) * frac; return `<tr><td>${esc(c)}</td><td class="n ${limCls(v, b)}" style="${limStyle(v, b)}"><b>${v ? inr(Math.round(v)) : '–'}</b></td><td class="n">${v && sp ? Math.round(v / sp * 100) + '%' : '–'}</td><td class="n sub">${b ? inr(Math.round(b)) : '–'}</td></tr>`; }).join('')}
+      <tr><td><b>Total</b></td><td class="n"><b>${inr(Math.round(sp))}</b></td><td></td><td class="n sub">${inr(Math.round(sumBy(catList, c => (+budgets[c] || 0) * frac)))}</td></tr></tbody></table></div></div>
+    ${ms.length >= 2 ? `<div class="card"><h2>Category by month <span class="sub">· each month against its monthly limit</span></h2><div class="tw" style="max-height:none"><table class="mx"><thead><tr><th>Category</th><th class="n">Limit</th>${shown.map(m => `<th class="n">${monthShort(m)}</th>`).join('')}</tr></thead><tbody>${
+      catList.map(c => { const b = +budgets[c] || 0; return `<tr><td>${esc(c)}</td><td class="n sub">${b ? inr(b) : '–'}</td>${shown.map(m => { const v = sumBy(t.filter(y => y.date.startsWith(m) && y.sp > 0 && y.cat === c), y => y.sp); return `<td class="n ${limCls(v, b)}" style="${limStyle(v, b)}">${v ? inr(Math.round(v)) : '–'}</td>`; }).join('')}</tr>`; }).join('')}
+      <tr><td><b>Total</b></td><td></td>${shown.map(m => `<td class="n"><b>${inr(Math.round(mrow(m).s))}</b></td>`).join('')}</tr></tbody></table></div></div>` : ''}`;
+  bind();
+}
+
 /* ---------- Categories & limits ---------- */
 const getBudgets = () => { try { return JSON.parse(localStorage.getItem('stmtBudgets') || '{}') || {}; } catch (e) { return {}; } };
 const setBudget = (name, v) => { const b = getBudgets(); b[name] = v; try { localStorage.setItem('stmtBudgets', JSON.stringify(b)); } catch (e) {} };
+let HIDE = [];   // default categories the user removed from the Settings list
+try { HIDE = (JSON.parse(localStorage.getItem('stmtHiddenCats') || '[]') || []).filter(x => typeof x === 'string'); } catch (e) {}
+const saveHide = () => { try { localStorage.setItem('stmtHiddenCats', JSON.stringify(HIDE)); } catch (e) {} };
 const saveCustom = () => { try { localStorage.setItem('stmtCustomCats', JSON.stringify(CUSTOM.map(({name, kw}) => ({name, kw})))); } catch (e) {} };
 function catRender() {
-  const months = [...new Set(ALL.map(t => t.date.slice(0, 7)))].sort();
-  $('#catMonthWrap').classList.toggle('hide', !months.length);
-  $('#catMonth').innerHTML = months.map(m => `<option value="${m}" ${m === MONTH ? 'selected' : ''}>${monthName(m)}</option>`).join('');
-  $('#catMonth').onchange = e => { MONTH = e.target.value; render(); };
-  const spent = {};
-  (ALL.length ? TX : []).filter(t => t.sp > 0).forEach(t => spent[t.cat] = (spent[t.cat] || 0) + t.sp);
+  document.querySelectorAll('.warnPct').forEach(e => e.textContent = Math.round(warnFrac() * 100));
+  $('#catMonthWrap').classList.add('hide');   // limits only: no month / totals in Settings
   const budgets = getBudgets(), custom = new Set(CUSTOM.map(c => c.name));
-  const names = [...new Set([...DEFAULT_CATS, ...CUSTOM.map(c => c.name), ...Object.keys(spent)])];
-  names.sort((a, b) => (spent[b] || 0) - (spent[a] || 0) || names.indexOf(a) - names.indexOf(b));
-  let nOver = 0, nWarn = 0;
+  const seen = [...new Set(ALL.filter(t => t.sp > 0).map(t => t.cat))];
+  const names = [...new Set([...DEFAULT_CATS, ...CUSTOM.map(c => c.name), ...seen])].filter(n => !HIDE.includes(n));
   $('#catList').innerHTML = names.map(n => {
-    const v = spent[n] || 0, b = +budgets[n] || 0, over = b > 0 && v > b, warn = b > 0 && !over && v >= b * .8;
-    if (over) nOver++; else if (warn) nWarn++;
-    const st = over ? 'over' : warn ? 'warn' : '';
-    const note = !b ? '<span class="sub">No limit set</span>'
-      : over ? `<span class="crit">✕ Over by ${inr(v - b)}</span>`
-      : `<span class="${warn ? 'warnt' : 'ok'}">${warn ? '⚠ ' : ''}${inr(b - v)} left · ${Math.round(v / b * 100)}% used</span>`;
-    return `<div class="cc ${st}"><div class="nm"><span>${esc(n)}${custom.has(n) ? ' <span class="sub">· yours</span>' : ''}</span>
-        <span>${over ? '<span class="badge over">OVER</span>' : warn ? '<span class="badge warn">NEAR LIMIT</span>' : ''}${custom.has(n) ? ` <button data-delcat="${esc(n)}" title="Remove this category" aria-label="Remove ${esc(n)}">✕</button>` : ''}</span></div>
-      <div class="amt ${over ? 'crit' : warn ? 'warnt' : ''}">${inr(v)}${b ? ` <span class="sub">of ${inr(b)}</span>` : ''}</div>
-      <div class="meter"><i class="${over ? 'bad' : warn ? 'warn' : ''}" style="width:${b ? Math.min(v / b, 1) * 100 : 0}%"></i></div>
-      <div>${note}</div>
+    const b = +budgets[n] || 0;
+    return `<div class="cc"><div class="nm"><span>${esc(n)}${custom.has(n) ? ' <span class="sub">· yours</span>' : ''}</span>
+        <button data-delcat="${esc(n)}" title="${custom.has(n) ? 'Delete this category' : 'Remove from this list'}" aria-label="Remove ${esc(n)}">✕</button></div>
       <div class="lim">Limit ₹ <input type="number" min="0" data-lim="${esc(n)}" value="${b || ''}" placeholder="set"></div></div>`;
-  }).join('');
-  $('#catSummary').innerHTML = !ALL.length ? '<div class="sub">Add a bank statement in “Bank report analysis” to see spending against your limits. You can still set limits now.</div>'
-    : `<div class="sum"><b>${esc(monthName(MONTH))}</b>${nOver ? `<span class="crit">✕ ${nOver} over limit</span>` : '<span class="ok">✓ none over limit</span>'}${nWarn ? `<span class="warnt">⚠ ${nWarn} near limit</span>` : ''}</div>`;
-  document.querySelectorAll('#catList [data-lim]').forEach(i => i.onchange = () => { setBudget(i.dataset.lim, i.value); render(); });
+  }).join('') || '<div class="sub">No categories. Bring some back from “Removed categories” above, or add your own.</div>';
+  const hid = HIDE.filter(n => !custom.has(n));
+  $('#catHidden').innerHTML = hid.length ? `<div class="sub" style="margin-bottom:2px">Removed categories · click ＋ to bring one back</div>` + hid.map(n => `<span class="chip">${esc(n)}<button data-showcat="${esc(n)}" title="Bring back" aria-label="Bring back ${esc(n)}">＋</button></span>`).join('') : '';
+  document.querySelectorAll('#catHidden [data-showcat]').forEach(b => b.onclick = () => { HIDE = HIDE.filter(x => x !== b.dataset.showcat); saveHide(); catRender(); });
+  $('#catSummary').innerHTML = '<div class="flex" style="justify-content:space-between"><div><div class="lbl">Monthly total budget</div><div class="val" id="catTotal"></div><div class="sub" id="catTotalSub"></div></div>'
+    + '<div class="sub" style="max-width:480px">Total of all category limits. Spending against these limits (red / yellow) is shown in <b>Bank report analysis → Overspent areas</b> and in <b>Reports</b>.</div></div>';
+  const upTotal = () => {
+    let tot = 0, n = 0; document.querySelectorAll('#catList [data-lim]').forEach(i => { const v = +i.value || 0; if (v > 0) { tot += v; n++; } });
+    $('#catTotal').textContent = inr(tot); $('#catTotalSub').textContent = n ? 'across ' + n + ' categor' + (n === 1 ? 'y' : 'ies') + ' with a limit' : 'no limits set yet';
+  };
+  upTotal();
+  document.querySelectorAll('#catList [data-lim]').forEach(i => { i.oninput = upTotal; i.onchange = () => { setBudget(i.dataset.lim, i.value); render(); }; });
   document.querySelectorAll('#catList [data-delcat]').forEach(b => b.onclick = () => {
-    CUSTOM = CUSTOM.filter(c => c.name !== b.dataset.delcat); saveCustom();
+    const n = b.dataset.delcat;
+    if (custom.has(n)) { if (!confirm('Delete your category “' + n + '”? Its matching transactions go back to the default categories.')) return; CUSTOM = CUSTOM.filter(c => c.name !== n); saveCustom(); }
+    else if (!HIDE.includes(n)) HIDE.push(n);
+    setBudget(n, ''); saveHide();
     if (ALL.length) rebuild(true); else catRender();
   });
 }
@@ -772,6 +1225,8 @@ $('#ccAdd').onclick = () => {
   const name = $('#ccName').value.trim(), kw = $('#ccKw').value.trim(), lim = $('#ccLim').value;
   const err = t => { const e = $('#ccErr'); e.textContent = t || ''; e.classList.toggle('hide', !t); };
   if (!name) return err('Enter a category name.');
+  const hidden = HIDE.find(n => n.toLowerCase() === name.toLowerCase());
+  if (hidden) { HIDE = HIDE.filter(n => n !== hidden); saveHide(); if (lim) setBudget(hidden, lim); $('#ccName').value = $('#ccKw').value = $('#ccLim').value = ''; err(''); return catRender(); }   // typing a removed name brings it back
   if (DEFAULT_CATS.concat(CUSTOM.map(c => c.name)).some(n => n.toLowerCase() === name.toLowerCase())) return err(name + ' already exists. Set its limit in the list below.');
   err('');
   const c = {name, kw}; c.re = kwRe(kw); CUSTOM.push(c); saveCustom();
@@ -780,6 +1235,183 @@ $('#ccAdd').onclick = () => {
   if (ALL.length) rebuild(true); else catRender();
 };
 $('#ccName').onkeydown = e => { if (e.key === 'Enter') $('#ccAdd').click(); };
+
+/* ---------- Backup & restore (data lives in this browser; this copies it to/from a file) ---------- */
+const BK_KEYS = ['stmtFiles', 'stmtBudgets', 'stmtCustomCats', 'stmtSplit', 'stmtLimit', 'stmtSettings', 'stmtProfile', 'stmtHiddenCats', 'stmtRange', 'stmtStocks'];
+/* ---------- Profile & app lock ---------- */
+let PROF = {name: '', uid: '', salt: '', hash: ''};
+try { Object.assign(PROF, JSON.parse(localStorage.getItem('stmtProfile') || '{}') || {}); } catch (e) {}
+const hasSubtle = !!(window.crypto && crypto.subtle);
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
+async function pwHash(pw, saltHex) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name: 'PBKDF2', salt: unhex(saltHex), iterations: 150000, hash: 'SHA-256'}, k, 256));
+}
+const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+const ssSet = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
+const profSave = () => { try { localStorage.setItem('stmtProfile', JSON.stringify(PROF)); return true; } catch (e) { return false; } };
+const pfMsg = (id, t) => { const e = $(id); e.textContent = t || ''; e.classList.toggle('hide', !t); };
+function profRender() {
+  $('#side .brand').textContent = 'MY MONEY' + (PROF.name ? ' · ' + PROF.name : '');
+  const who = $('#whoBar'), label = PROF.name || PROF.uid;
+  who.innerHTML = label ? '👤 <b>' + esc(label) + '</b>' + (PROF.name && PROF.uid ? ' <span class="sub">· ID ' + esc(PROF.uid) + '</span>' : '') : '';
+  who.classList.toggle('hide', !label);
+  $('#pfName').value = PROF.name; $('#pfUid').value = PROF.uid;
+  ['#pfCur', '#pfPw', '#pfPw2'].forEach(s => $(s).value = '');
+  $('#pfCurWrap').classList.toggle('hide', !PROF.hash);
+  $('#pfPwLbl').textContent = PROF.hash ? 'New password (leave empty to keep)' : 'Password';
+  $('#pfLock').classList.toggle('hide', !PROF.hash); $('#pfRemove').classList.toggle('hide', !PROF.hash);
+}
+function lockInit() {
+  const el = $('#lock');
+  if (!PROF.hash || ssGet('stmtUnlocked') === '1') { el.classList.add('hide'); return; }
+  $('#lkTitle').textContent = PROF.name ? 'Welcome, ' + PROF.name : 'My Money';
+  el.classList.remove('hide'); $('#lkId').focus();
+}
+$('#lkGo').onclick = async () => {
+  let ok = false;
+  try { ok = $('#lkId').value.trim().toLowerCase() === (PROF.uid || '').toLowerCase() && await pwHash($('#lkPw').value, PROF.salt) === PROF.hash; } catch (e) {}
+  if (ok) { ssSet('stmtUnlocked', '1'); $('#lkPw').value = ''; pfMsg('#lkErr', ''); $('#lock').classList.add('hide'); }
+  else pfMsg('#lkErr', 'Wrong user ID or password.');
+};
+['#lkId', '#lkPw'].forEach(s => $(s).onkeydown = e => { if (e.key === 'Enter') $('#lkGo').click(); });
+$('#lkForgot').onclick = async e => {
+  e.preventDefault();
+  if (!confirm('The password cannot be recovered. The only way in is to DELETE all data in this browser (statements, limits, categories, Split wise, settings). Delete everything?')) return;
+  BK_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (x) {} });
+  try { await idbDel('stmtFilesData'); } catch (x) {}
+  ssSet('stmtUnlocked', null); location.reload();
+};
+async function pfCheckCurrent() {
+  if (!PROF.hash) return true;
+  try { return await pwHash($('#pfCur').value, PROF.salt) === PROF.hash; } catch (e) { return false; }
+}
+$('#pfSave').onclick = async () => {
+  pfMsg('#pfErr', ''); pfMsg('#pfOk', '');
+  const name = $('#pfName').value.trim(), uid = $('#pfUid').value.trim(), pw = $('#pfPw').value, pw2 = $('#pfPw2').value;
+  const next = {...PROF, name, uid};
+  if (pw || pw2) {
+    if (!hasSubtle) return pfMsg('#pfErr', 'This browser cannot protect passwords here. Open the site over https (the GitHub link).');
+    if (pw.length < 4) return pfMsg('#pfErr', 'Password must be at least 4 characters.');
+    if (pw !== pw2) return pfMsg('#pfErr', 'The two passwords do not match.');
+    if (!uid) return pfMsg('#pfErr', 'Enter a user ID to use with the password.');
+    if (!(await pfCheckCurrent())) return pfMsg('#pfErr', 'Current password is wrong.');
+    next.salt = hex(crypto.getRandomValues(new Uint8Array(16))); next.hash = await pwHash(pw, next.salt);
+  } else if (PROF.hash) {
+    if (!uid) return pfMsg('#pfErr', 'User ID cannot be empty while a password is set.');
+    if (uid !== PROF.uid && !(await pfCheckCurrent())) return pfMsg('#pfErr', 'Enter your current password to change the user ID.');
+  }
+  PROF = next;
+  if (!profSave()) return pfMsg('#pfErr', 'Could not save (browser storage is blocked or full).');
+  if (PROF.hash) ssSet('stmtUnlocked', '1');
+  profRender(); pfMsg('#pfOk', '✓ Profile saved' + (pw ? ' · password set' : ''));
+};
+$('#pfRemove').onclick = async () => {
+  pfMsg('#pfErr', ''); pfMsg('#pfOk', '');
+  if (!(await pfCheckCurrent())) return pfMsg('#pfErr', 'Enter your current password to remove it.');
+  if (!confirm('Remove the password? The app will open without asking.')) return;
+  PROF.salt = PROF.hash = ''; profSave(); ssSet('stmtUnlocked', null); profRender(); pfMsg('#pfOk', '✓ Password removed');
+};
+$('#pfLock').onclick = () => { ssSet('stmtUnlocked', null); location.reload(); };
+profRender(); lockInit();
+/* ---------- Settings ---------- */
+$('#setTheme').onchange = () => { SET.theme = $('#setTheme').value; applyTheme(); };   // preview; kept when saved
+$('#setSave').onclick = () => {
+  SET.theme = $('#setTheme').value; SET.warn = Math.min(Math.max(+$('#setWarn').value || 80, 1), 99);
+  let ok = true; try { localStorage.setItem('stmtSettings', JSON.stringify({warn: SET.warn, theme: SET.theme})); } catch (e) { ok = false; }
+  applyTheme(); $('#setWarn').value = SET.warn;
+  if (ALL.length) render(); else catRender();
+  const e = $('#setSaved'); e.className = ok ? 'ok' : 'crit'; e.textContent = ok ? '✓ Saved' : '✕ Could not save'; setTimeout(() => e.classList.add('hide'), 3000);
+};
+$('#setGoBackup').onclick = () => showView('Backup', true);
+$('#setGoCats').onclick = () => showView('Cats', true);
+document.querySelectorAll('[data-clear]').forEach(b => b.onclick = async () => {
+  const w = b.dataset.clear, msg = {cats: 'Clear all category limits and your own categories?', split: 'Remove all Split wise people and expenses?', stocks: 'Remove all stocks from My Stock List?', all: 'Delete ALL data in this browser (statements, limits, categories, Split wise, settings)? This cannot be undone.'}[w];
+  if (!confirm(msg)) return;
+  const keys = {cats: ['stmtBudgets', 'stmtCustomCats', 'stmtHiddenCats'], split: ['stmtSplit'], stocks: ['stmtStocks'], all: BK_KEYS}[w];
+  keys.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  if (w === 'all') { try { await idbDel('stmtFilesData'); } catch (e) {} }
+  location.reload();
+});
+function bkRender() {
+  let files = [], rows = 0, cats = 0, lims = 0, people = 0;
+  getFilesJson().then(j => { try { const fl = JSON.parse(j || '[]'); $('#bkInfo').innerHTML = $('#bkInfo').innerHTML.replace(/^\d+ statement file\(s\) · \d+ transactions/, fl.length + ' statement file(s) · ' + fl.reduce((a, f) => a + f.rows.length, 0) + ' transactions'); } catch (e) {} });
+  try { cats = JSON.parse(localStorage.getItem('stmtCustomCats') || '[]').length; } catch (e) {}
+  try { lims = Object.values(JSON.parse(localStorage.getItem('stmtBudgets') || '{}')).filter(v => +v > 0).length; } catch (e) {}
+  try { people = JSON.parse(localStorage.getItem('stmtSplit') || '{}').people.length; } catch (e) {}
+  $('#bkInfo').innerHTML = `${files.length} statement file(s) · ${rows} transactions · ${lims} category limit(s) · ${cats} custom categor${cats === 1 ? 'y' : 'ies'} · ${people} Split wise person(s)`;
+  if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(p => $('#bkPersist').innerHTML = p ? '<span class="ok">✓ Browser has marked this storage as persistent.</span>' : 'Storage is normal (the browser may clear it if the device is very low on space). Download a backup to be safe.').catch(() => {});
+}
+$('#bkExport').onclick = async () => {
+  const data = {app: 'my-money', version: 1, saved: new Date().toISOString(), data: {}};
+  BK_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) data.data[k] = v; });
+  const fj = await getFilesJson(); if (fj) data.data.stmtFiles = fj;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}));
+  a.download = 'my-money-backup-' + iso(new Date()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('#bkImport').onclick = () => $('#bkFile').click();
+$('#bkFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  const err = $('#bkErr'), ok = $('#bkOk'); err.classList.add('hide'); ok.classList.add('hide');
+  if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    if (!o || o.app !== 'my-money' || !o.data) throw new Error('This is not a backup file from this app.');
+    if (!confirm('Replace the data in this browser with the backup?')) return;
+    BK_KEYS.forEach(k => { try { if (typeof o.data[k] === 'string') localStorage.setItem(k, o.data[k]); else localStorage.removeItem(k); } catch (e) {} });
+    try { if (typeof o.data.stmtFiles === 'string') await idbPut('stmtFilesData', o.data.stmtFiles); else await idbDel('stmtFilesData'); } catch (e) {}
+    ok.textContent = '✓ Restored. Reloading…'; ok.classList.remove('hide');
+    setTimeout(() => location.reload(), 600);
+  } catch (x) { err.textContent = x.message; err.classList.remove('hide'); }
+};
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+// per-section save/load: Categories (limits + own categories) and Split wise
+const SECTIONS = {cats: {keys: ['stmtBudgets', 'stmtCustomCats', 'stmtHiddenCats'], label: 'categories'}, split: {keys: ['stmtSplit'], label: 'splitwise'}, stocks: {keys: ['stmtStocks'], label: 'stocks'}};
+function secSave(id) {
+  const s = SECTIONS[id], data = {app: 'my-money', version: 1, section: id, saved: new Date().toISOString(), data: {}};
+  s.keys.forEach(k => { const v = localStorage.getItem(k); if (v !== null) data.data[k] = v; });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}));
+  a.download = 'my-money-' + s.label + '-' + iso(new Date()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function secLoad(id) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try {
+      const o = JSON.parse(await f.text()), s = SECTIONS[id];
+      if (!o || o.app !== 'my-money' || !o.data || !s.keys.some(k => typeof o.data[k] === 'string')) throw new Error('This file has no ' + s.label + ' data.');
+      if (!confirm('Replace the current ' + s.label + ' data in this browser with the file?')) return;
+      s.keys.forEach(k => { if (typeof o.data[k] === 'string') localStorage.setItem(k, o.data[k]); });
+      location.reload();
+    } catch (x) { alert(x.message); }
+  };
+  inp.click();
+}
+function flashSaved(id, ok) {
+  const e = $(id); e.textContent = ok ? '✓ Saved ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+  if (!ok) { e.className = 'crit'; e.textContent = '✕ Could not save (browser storage is blocked or full)'; } else e.className = 'ok';
+  clearTimeout(e._t); e._t = setTimeout(() => e.classList.add('hide'), 4000);
+}
+$('#catSave').onclick = () => {
+  const b = getBudgets();
+  document.querySelectorAll('#catList [data-lim]').forEach(i => { b[i.dataset.lim] = i.value; });
+  let ok = true;
+  try { localStorage.setItem('stmtBudgets', JSON.stringify(b)); saveCustom(); ok = localStorage.getItem('stmtBudgets') === JSON.stringify(b); } catch (e) { ok = false; }
+  if (ALL.length) render(); else catRender();
+  flashSaved('#catSaved', ok);
+};
+$('#spSaveBtn').onclick = () => {
+  let ok = true;
+  try { localStorage.setItem('stmtSplit', JSON.stringify(SP)); } catch (e) { ok = false; }
+  flashSaved('#spSaved', ok);
+};
+document.querySelectorAll('[data-sec-save]').forEach(b => b.onclick = () => secSave(b.dataset.secSave));
+document.querySelectorAll('[data-sec-load]').forEach(b => b.onclick = () => secLoad(b.dataset.secLoad));
 
 /* ---------- Split wise ---------- */
 let SP = {people: [], expenses: []};
@@ -872,8 +1504,12 @@ $('#spHist').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
   SP.expenses = SP.expenses.filter(x => String(x.id) !== b.dataset.del); spSave(); spRender();
 });
+// Settings sub-sections: General | Categories & limits | Backup & restore
+const TABS = '<div class="tabs"><button data-view="Settings">⚙️ General</button><button data-view="Cats">🏷️ Categories &amp; limits</button><button data-view="Backup">💾 Backup &amp; restore</button></div>';
+['Settings', 'Cats', 'Backup'].forEach(n => $('#view' + n).insertAdjacentHTML('afterbegin', TABS));
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showView(b.dataset.view, true));
 document.body.classList.toggle('navhidden', localStorage.getItem('stmtNav') === '0');
-showView(['Split', 'Cats'].includes(localStorage.getItem('stmtView')) ? localStorage.getItem('stmtView') : 'Report', true);
+showView(['Split', 'Reports', 'Stocks', 'Cats', 'Backup', 'Settings'].includes(localStorage.getItem('stmtView')) ? localStorage.getItem('stmtView') : 'Report', true);
 </script>
 </body>
 </html>
